@@ -51,7 +51,8 @@ export default function LiveMap({ origin, destination, selectedRoute }) {
       setRoadRoute(null); setError(""); setLoading(false); return undefined;
     }
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 20000);
+    let timedOut = false;
+    const timeout = window.setTimeout(() => { timedOut = true; controller.abort(); }, 20000);
     async function fetchRoadRoute() {
       setLoading(true); setError(""); setRoadRoute(null);
       try {
@@ -69,10 +70,11 @@ export default function LiveMap({ origin, destination, selectedRoute }) {
         }
         setRoadRoute(data);
       } catch (err) {
-        if (err.name !== "AbortError") setError(err.message || "Unable to load the road route.");
-        else if (!controller.signal.aborted) setError("Road routing timed out.");
+        if (timedOut) setError("Road routing timed out.");
+        else if (err.name !== "AbortError") setError(err.message || "Unable to load the road route.");
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        // A timeout abort is an active request failure; cleanup aborts are silent.
+        if (!controller.signal.aborted || timedOut) setLoading(false);
       }
     }
     fetchRoadRoute();
