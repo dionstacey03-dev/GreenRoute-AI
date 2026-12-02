@@ -35,6 +35,7 @@ import {
   Wind,
 
   ArrowRight,
+  ArrowLeft,
 
   CheckCircle2,
 
@@ -717,7 +718,7 @@ const [error, setError] = useState("");
               </div>
 
               <button type="button" className="select-route" onClick={() => setActivePage("dashboard")} style={{ margin: 0, width: "auto" }}>
-                <ArrowRight size={16} /> Back to planner
+                <ArrowLeft size={16} /> Back to planner
               </button>
               <div className="status">
                 <span className="status-dot" />
@@ -886,7 +887,7 @@ const [error, setError] = useState("");
 
                 <span className="status-dot" />
 
-                System Online
+                Estimate preview
 
               </div>
 
