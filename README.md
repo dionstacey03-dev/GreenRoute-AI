@@ -3,6 +3,7 @@
 An eco-conscious route comparison prototype for Sri Lanka. GreenRoute V3 combines OpenStreetMap Nominatim geocoding, OSRM driving-road data, an interactive Leaflet map, and clearly labelled illustrative comparisons of travel time, cost, reliability and CO₂.
 
 > **Data transparency:** Road distance, duration and geometry are live responses from OSRM. Geocoding is provided by OpenStreetMap Nominatim. Public-transport itineraries, fares, reliability and emissions are illustrative model estimates—not live bus schedules, confirmed fares, traffic-aware multimodal directions, or measured carbon data.
+> Route ranking is a deterministic preference-weighted model; it is not a generative AI prediction.
 
 ## V3 foundation
 
