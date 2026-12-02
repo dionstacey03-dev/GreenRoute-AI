@@ -269,10 +269,6 @@ const [error, setError] = useState("");
       setError("Location names must be 150 characters or fewer.");
       return;
     }
-    if (!API_BASE) {
-      setError("API URL is not configured. Set VITE_API_URL for this deployment.");
-      return;
-    }
     requestInProgress.current = true;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
