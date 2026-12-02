@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 from typing import Literal
 
 import httpx
@@ -23,7 +24,15 @@ VERSION = "3.0.0"
 NOMINATIM_URL = os.getenv("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 OSRM_URL = os.getenv("OSRM_URL", "https://router.project-osrm.org")
 HTTP_TIMEOUT = httpx.Timeout(connect=5.0, read=18.0, write=10.0, pool=5.0)
-USER_AGENT = os.getenv("GREENROUTE_USER_AGENT", "GreenRouteAI/3.0 (Sri Lanka mobility research)")
+USER_AGENT = os.getenv(
+    "GREENROUTE_USER_AGENT",
+    "GreenRouteAI/3.0 (https://github.com/dionstacey03-dev/GreenRoute-AI)",
+)
+NOMINATIM_MIN_INTERVAL_SECONDS = 1.1
+NOMINATIM_CACHE_TTL_SECONDS = 24 * 60 * 60
+_nominatim_lock = asyncio.Lock()
+_nominatim_last_request_at = 0.0
+_nominatim_cache: dict[tuple[str, int], tuple[float, list[dict]]] = {}
 DEFAULT_ORIGINS = [
     "http://localhost:5173", "http://localhost:5174",
     "http://127.0.0.1:5173", "http://127.0.0.1:5174",
@@ -148,13 +157,7 @@ def estimate_routes(km: float, driving_minutes: float, preference: str) -> list[
 
 
 async def geocode_one(query: str, client: httpx.AsyncClient):
-    response = await client.get(
-        NOMINATIM_URL,
-        params={"q": f"{query}, Sri Lanka", "format": "jsonv2", "limit": 1, "countrycodes": "lk"},
-        headers={"User-Agent": USER_AGENT},
-    )
-    response.raise_for_status()
-    results = response.json()
+    results = await _nominatim_search(f"{query}, Sri Lanka", 1, client)
     if not results:
         raise HTTPException(status_code=404, detail=f"Location not found: {query}")
     try:
@@ -180,6 +183,53 @@ async def road_data(a_lat, a_lon, b_lat, b_lon, client: httpx.AsyncClient):
     if len(geometry) < 2 or distance_km < 0 or duration_minutes < 0:
         raise HTTPException(status_code=502, detail="Routing service returned invalid route geometry or metrics.")
     return distance_km, duration_minutes, geometry
+
+
+async def _nominatim_search(query: str, limit: int, client: httpx.AsyncClient) -> list[dict]:
+    """Cache geocoding results and serialize public Nominatim requests per API process."""
+    global _nominatim_last_request_at
+
+    normalized_query = " ".join(query.split()).casefold()
+    cache_key = (normalized_query, limit)
+    now = time.monotonic()
+    cached = _nominatim_cache.get(cache_key)
+    if cached and now - cached[0] < NOMINATIM_CACHE_TTL_SECONDS:
+        return cached[1]
+
+    async with _nominatim_lock:
+        now = time.monotonic()
+        cached = _nominatim_cache.get(cache_key)
+        if cached and now - cached[0] < NOMINATIM_CACHE_TTL_SECONDS:
+            return cached[1]
+
+        wait_seconds = NOMINATIM_MIN_INTERVAL_SECONDS - (now - _nominatim_last_request_at)
+        if wait_seconds > 0:
+            await asyncio.sleep(wait_seconds)
+
+        _nominatim_last_request_at = time.monotonic()
+        response = await client.get(
+            NOMINATIM_URL,
+            params={
+                "q": query,
+                "format": "jsonv2",
+                "limit": limit,
+                "countrycodes": "lk",
+                "addressdetails": 1,
+            },
+            headers={"User-Agent": USER_AGENT},
+        )
+        response.raise_for_status()
+        try:
+            results = response.json()
+        except ValueError as error:
+            raise HTTPException(status_code=502, detail="Geocoding service returned invalid JSON.") from error
+        if not isinstance(results, list):
+            raise HTTPException(status_code=502, detail="Geocoding service returned an invalid response.")
+
+        if len(_nominatim_cache) >= 500:
+            _nominatim_cache.pop(next(iter(_nominatim_cache)))
+        _nominatim_cache[cache_key] = (time.monotonic(), results)
+        return results
 
 
 def _external_service_error(error: httpx.HTTPError, label: str):
@@ -229,14 +279,7 @@ async def geocode_location(q: str = Query(min_length=2, max_length=150)):
         raise HTTPException(status_code=400, detail="Location must contain at least 2 characters.")
     try:
         async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-            response = await client.get(
-                NOMINATIM_URL,
-                params={"q": f"{query}, Sri Lanka", "format": "jsonv2", "limit": 5,
-                        "countrycodes": "lk", "addressdetails": 1},
-                headers={"User-Agent": USER_AGENT},
-            )
-            response.raise_for_status()
-            results = response.json()
+            results = await _nominatim_search(f"{query}, Sri Lanka", 5, client)
     except httpx.HTTPError as error:
         _external_service_error(error, "Geocoding service")
     locations = []
