@@ -51,3 +51,11 @@ input {
 button {
   -webkit-tap-highlight-color: transparent;
 }
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid #8be0b1;
+  outline-offset: 3px;
+}
