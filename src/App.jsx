@@ -35,6 +35,7 @@ import {
   Wind,
 
   ArrowRight,
+  ArrowLeft,
 
   CheckCircle2,
 
@@ -266,10 +267,6 @@ const [error, setError] = useState("");
     }
     if (start.length > 150 || end.length > 150) {
       setError("Location names must be 150 characters or fewer.");
-      return;
-    }
-    if (!API_BASE) {
-      setError("API URL is not configured. Set VITE_API_URL for this deployment.");
       return;
     }
     requestInProgress.current = true;
@@ -586,17 +583,12 @@ const [error, setError] = useState("");
           </button>
 
           <button
-
             className="nav-item"
-
-            onClick={() =>
-
-              setActivePage("dashboard")
-
-            }
-
+            onClick={() => {
+              setActivePage("dashboard");
+              requestAnimationFrame(() => document.getElementById("journey-planner")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+            }}
           >
-
             <Route size={20} />
 
             Journey Planner
@@ -629,12 +621,9 @@ const [error, setError] = useState("");
 
           </button>
 
-          <button className="nav-item">
-
+          <button className="nav-item" type="button" disabled title="Transport integrations are not available yet">
             <Bus size={20} />
-
-            Transport
-
+            Transport · Coming soon
           </button>
 
           <button className="nav-item" onClick={goToCarbonTracker}>
@@ -645,12 +634,9 @@ const [error, setError] = useState("");
 
           </button>
 
-          <button className="nav-item">
-
+          <button className="nav-item" type="button" disabled title="Green AI assistant is not available yet">
             <Bot size={20} />
-
-            Green AI
-
+            Green AI · Coming soon
           </button>
 
         </nav>
@@ -727,12 +713,12 @@ const [error, setError] = useState("");
 
               </div>
 
+              <button type="button" className="select-route" onClick={() => setActivePage("dashboard")} style={{ margin: 0, width: "auto" }}>
+                <ArrowLeft size={16} /> Back to planner
+              </button>
               <div className="status">
-
                 <span className="status-dot" />
-
-                Map Online
-
+                Map preview
               </div>
 
             </header>
@@ -774,15 +760,10 @@ const [error, setError] = useState("");
               </div>
 
 <LiveMap
-
-  origin={originLocation}
-
-  destination={destinationLocation}
-
-  selectedRoute={selectedRoute}
-  roadGeometry={routeMetadata?.road_geometry ?? null}
-
-/>
+                origin={originLocation}
+                destination={destinationLocation}
+                selectedRoute={selectedRoute}
+              />
 
             </section>
 
@@ -902,7 +883,7 @@ const [error, setError] = useState("");
 
                 <span className="status-dot" />
 
-                System Online
+                Estimate preview
 
               </div>
 
@@ -914,7 +895,7 @@ const [error, setError] = useState("");
 
             ========================================= */}
 
-            <section className="planner-card">
+            <section id="journey-planner" className="planner-card" style={{ scrollMarginTop: 24 }}>
 
               <div className="planner-heading">
 
@@ -946,18 +927,15 @@ const [error, setError] = useState("");
 
                   <div>
 
-                    <label>
-
-                      FROM
-
-                    </label>
+                    <label htmlFor="journey-origin">FROM</label>
 
                     <input
 
                       type="text"
 
                       placeholder="Enter starting location"
-
+                      id="journey-origin"
+                      disabled={loading}
                       value={from}
 
                       onChange={(event) => {
@@ -989,18 +967,15 @@ const [error, setError] = useState("");
 
                   <div>
 
-                    <label>
-
-                      TO
-
-                    </label>
+                    <label htmlFor="journey-destination">TO</label>
 
                     <input
 
                       type="text"
 
                       placeholder="Enter destination"
-
+                      id="journey-destination"
+                      disabled={loading}
                       value={destination}
 
                       onChange={(event) => {
@@ -1078,18 +1053,8 @@ const [error, setError] = useState("");
 
                       key={item.id}
 
-                      className={
-
-                        preference ===
-
-                        item.id
-
-                          ? "selected"
-
-                          : ""
-
-                      }
-
+                      className={preference === item.id ? "selected" : ""}
+                      disabled={loading}
                       onClick={() =>
 
                         changePreference(
@@ -1114,7 +1079,7 @@ const [error, setError] = useState("");
 
               {error && (
 
-                <div className="planner-error">
+                <div role="alert" className="planner-error">
 
                   {error}
 
@@ -1183,40 +1148,9 @@ const [error, setError] = useState("");
                       (route, index) => (
 
 <article
-
-  key={route.id}
-
-  className={`route-card ${
-
-    route.recommended ? "recommended-route" : ""
-
-  } ${
-
-    selectedRoute?.id === route.id ? "selected-route" : ""
-
-  }`}
-
-  role="button"
-
-  tabIndex={0}
-
-  aria-pressed={selectedRoute?.id === route.id}
-
-  onClick={() => setSelectedRouteId(route.id)}
-
-  onKeyDown={(event) => {
-
-    if (event.key === "Enter" || event.key === " ") {
-
-      event.preventDefault();
-
-      setSelectedRouteId(route.id);
-
-    }
-
-  }}
-
->
+                          key={route.id}
+                          className={`route-card ${route.recommended ? "recommended-route" : ""} ${selectedRoute?.id === route.id ? "selected-route" : ""}`}
+                        >
 
                           {route.recommended && (
 
@@ -1228,7 +1162,7 @@ const [error, setError] = useState("");
 
                               />
 
-                              AI Recommended
+                              Recommended for your preference
 
                             </div>
 
@@ -1803,12 +1737,9 @@ const [error, setError] = useState("");
 
                 </p>
 
-                <button>
-
+                <button type="button" disabled aria-disabled="true">
                   Green AI coming next
-
                   <ArrowRight size={18} />
-
                 </button>
 
               </div>

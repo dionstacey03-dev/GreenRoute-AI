@@ -3,6 +3,7 @@
 An eco-conscious route comparison prototype for Sri Lanka. GreenRoute V3 combines OpenStreetMap Nominatim geocoding, OSRM driving-road data, an interactive Leaflet map, and clearly labelled illustrative comparisons of travel time, cost, reliability and CO₂.
 
 > **Data transparency:** Road distance, duration and geometry are live responses from OSRM. Geocoding is provided by OpenStreetMap Nominatim. Public-transport itineraries, fares, reliability and emissions are illustrative model estimates—not live bus schedules, confirmed fares, traffic-aware multimodal directions, or measured carbon data.
+> Route ranking is a deterministic preference-weighted model; it is not a generative AI prediction.
 
 ## V3 foundation
 
@@ -13,7 +14,7 @@ An eco-conscious route comparison prototype for Sri Lanka. GreenRoute V3 combine
 - Defensive handling of malformed upstream route and geocoding responses.
 - Exact-origin CORS configuration; wildcard origins are rejected.
 - Automated API, validation, metadata and ranking tests.
-- Existing React/Leaflet frontend and local journey-history experience retained.
+- Existing React/Leaflet planner retained; authenticated cloud journey history is owner-scoped. Legacy browser-local records are not automatically imported.
 
 ## Features
 
@@ -122,19 +123,20 @@ Frontend production build:
 
 ```bash
 npm ci
+npm run lint
 npm run build
 ```
 
-## Known limitations and next V3 phases
+## Known limitations and next steps
 
-- Older browser-local journey history is retained in localStorage but is not automatically migrated to the cloud; export it from the earlier version before clearing that browser data.
+- Older browser-local journey history is retained in that browser and is not automatically migrated to the cloud; export it before clearing browser data.
 - Public transit is not connected to a verified Sri Lankan GTFS, operator or timetable feed.
 - Fares and emissions are illustrative models; no measured carbon or confirmed fare feed is connected.
-- Public Nominatim and OSRM endpoints are subject to provider policies, rate limits and availability. Production should use appropriately hosted services and comply with their terms.
-- AI route advice is not yet connected to a model or grounded transport knowledge source.
-- Production deployment and end-to-end integration checks still need configuration.
+- Nominatim requests are cached and serialized per API process. A multi-worker or horizontally scaled deployment needs a shared limiter or a self-hosted/contracted geocoding provider. Public OSRM/Nominatim endpoints remain subject to provider policies and availability.
+- AI route advice is not connected to a model or grounded transport knowledge source.
+- Production end-to-end checks still require the deployed API URL, Clerk credentials/origins, and a migrated PostgreSQL/Neon database.
 
-V3 should add persistent user data, verified transit integrations, reproducible emissions factors, secure authentication, observability and production deployment only when the required providers and credentials are selected.
+Next, configure and verify the production services, add verified transit and reproducible emissions data, and add observability before scaling. Do not run production migrations until the database connection is confirmed and a backup is available.
 
 ## License
 
