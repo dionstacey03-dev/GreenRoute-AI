@@ -122,6 +122,7 @@ Frontend production build:
 
 ```bash
 npm ci
+npm run lint
 npm run build
 ```
 
