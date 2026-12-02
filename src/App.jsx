@@ -1166,7 +1166,7 @@ const [error, setError] = useState("");
 
                               />
 
-                              AI Recommended
+                              Recommended for your preference
 
                             </div>
 
