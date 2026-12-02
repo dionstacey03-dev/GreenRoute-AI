@@ -1,8 +1,9 @@
+import asyncio
 import pytest
 import httpx
 from fastapi.testclient import TestClient
 
-from main import app, estimate_routes, rank_routes
+from main import app, estimate_routes, rank_routes, _nominatim_cache, _nominatim_search
 
 client = TestClient(app)
 
@@ -79,6 +80,33 @@ def test_route_request_rejects_out_of_range_coordinates():
 def test_geocode_rejects_short_query():
     response = client.get("/api/geocode?q=a")
     assert response.status_code == 422
+
+
+def test_nominatim_search_caches_identical_queries():
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return [{"lat": "6.9271", "lon": "79.8612"}]
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = 0
+
+        async def get(self, *args, **kwargs):
+            self.calls += 1
+            return FakeResponse()
+
+    async def exercise_cache():
+        _nominatim_cache.clear()
+        client = FakeClient()
+        first = await _nominatim_search("Kandy, Sri Lanka", 5, client)
+        second = await _nominatim_search("  KANDY, Sri Lanka ", 5, client)
+        assert first == second
+        assert client.calls == 1
+
+    asyncio.run(exercise_cache())
 
 
 def test_saved_journey_delete_preflight_is_allowed_by_cors():
