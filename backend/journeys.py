@@ -68,6 +68,9 @@ def _local_user(db: Session, identity: ClerkIdentity) -> User:
         if existing is not None:
             return existing
         raise HTTPException(status_code=503, detail="Could not provision the application user.")
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="Database is unavailable.")
 
 
 def _journey_payload(journey: SavedJourney) -> dict:
@@ -147,5 +150,9 @@ def delete_saved_journey(
         # A 404 avoids revealing whether another user's journey exists.
         raise HTTPException(status_code=404, detail="Saved journey not found.")
     db.delete(journey)
-    db.commit()
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="Could not delete the saved journey.")
     return {"deleted": True, "id": str(journey_id)}
