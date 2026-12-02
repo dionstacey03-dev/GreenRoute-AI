@@ -7,6 +7,7 @@ Sri Lankan transport data integrations are available.
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import time
 from typing import Literal
@@ -170,17 +171,49 @@ async def road_data(a_lat, a_lon, b_lat, b_lon, client: httpx.AsyncClient):
     url = f"{OSRM_URL.rstrip('/')}/route/v1/driving/{a_lon},{a_lat};{b_lon},{b_lat}"
     response = await client.get(url, params={"overview": "full", "geometries": "geojson"})
     response.raise_for_status()
-    data = response.json()
-    if data.get("code") != "Ok" or not data.get("routes"):
-        raise HTTPException(status_code=404, detail="No road route could be found.")
-    route = data["routes"][0]
     try:
-        geometry = [[point[1], point[0]] for point in route["geometry"]["coordinates"]]
+        data = response.json()
+    except ValueError as error:
+        raise HTTPException(status_code=502, detail="Routing service returned invalid JSON.") from error
+
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=502, detail="Routing service returned an invalid response.")
+    if data.get("code") != "Ok":
+        raise HTTPException(status_code=404, detail="No road route could be found.")
+
+    routes = data.get("routes")
+    if not isinstance(routes, list) or not routes:
+        raise HTTPException(status_code=502, detail="Routing service returned no route data.")
+    route = routes[0]
+    try:
+        coordinates = route["geometry"]["coordinates"]
+        if not isinstance(coordinates, list):
+            raise TypeError("Route coordinates must be a list.")
+        geometry = []
+        for point in coordinates:
+            if not isinstance(point, (list, tuple)) or len(point) < 2:
+                raise ValueError("Route coordinate must contain longitude and latitude.")
+            longitude, latitude = float(point[0]), float(point[1])
+            if (
+                not math.isfinite(latitude)
+                or not math.isfinite(longitude)
+                or not -90 <= latitude <= 90
+                or not -180 <= longitude <= 180
+            ):
+                raise ValueError("Route coordinate is outside the valid range.")
+            geometry.append([latitude, longitude])
         distance_km = float(route["distance"]) / 1000
         duration_minutes = float(route["duration"]) / 60
-    except (KeyError, IndexError, TypeError, ValueError):
+    except (KeyError, IndexError, OverflowError, TypeError, ValueError):
         raise HTTPException(status_code=502, detail="Routing service returned an invalid response.")
-    if len(geometry) < 2 or distance_km < 0 or duration_minutes < 0:
+
+    if (
+        len(geometry) < 2
+        or not math.isfinite(distance_km)
+        or not math.isfinite(duration_minutes)
+        or distance_km < 0
+        or duration_minutes < 0
+    ):
         raise HTTPException(status_code=502, detail="Routing service returned invalid route geometry or metrics.")
     return distance_km, duration_minutes, geometry
 
