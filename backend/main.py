@@ -355,8 +355,7 @@ async def find_routes(request: RouteRequest):
                 b_lat, b_lon = request.destination_latitude, request.destination_longitude
             else:
                 a_lat, a_lon, _ = await geocode_one(request.origin.strip(), client)
-                # Respect the public Nominatim usage policy for sequential lookups.
-                await asyncio.sleep(1.1)
+                # The shared Nominatim helper enforces the provider request interval.
                 b_lat, b_lon, _ = await geocode_one(request.destination.strip(), client)
             km, minutes, _ = await road_data(a_lat, a_lon, b_lat, b_lon, client)
     except httpx.HTTPError as error:
