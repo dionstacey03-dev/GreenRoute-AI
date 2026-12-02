@@ -1,8 +1,10 @@
 import asyncio
 import pytest
 import httpx
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+import main
 from main import app, estimate_routes, rank_routes, _nominatim_cache, _nominatim_search
 
 client = TestClient(app)
@@ -80,6 +82,28 @@ def test_route_request_rejects_out_of_range_coordinates():
 def test_geocode_rejects_short_query():
     response = client.get("/api/geocode?q=a")
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "not-json",
+        '{"code":"Ok","routes":[{}]}',
+        '{"code":"Ok","routes":[{"geometry":{"coordinates":[[0,0]]},"distance":10,"duration":10}]}',
+        '{"code":"Ok","routes":[{"geometry":{"coordinates":[[0,0],[999,0]]},"distance":10,"duration":10}]}',
+    ],
+)
+def test_road_data_rejects_malformed_osrm_responses(monkeypatch, body):
+    monkeypatch.setattr(main, "OSRM_URL", "https://osrm.test")
+
+    async def exercise_response():
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, text=body))
+        async with httpx.AsyncClient(transport=transport) as client:
+            with pytest.raises(HTTPException) as error:
+                await main.road_data(6.9, 79.8, 7.0, 80.0, client)
+        assert error.value.status_code == 502
+
+    asyncio.run(exercise_response())
 
 
 def test_nominatim_search_caches_identical_queries():
