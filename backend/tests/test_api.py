@@ -80,3 +80,17 @@ def test_geocode_rejects_short_query():
     response = client.get("/api/geocode?q=a")
     assert response.status_code == 422
 
+
+def test_saved_journey_delete_preflight_is_allowed_by_cors():
+    response = client.options(
+        "/api/journeys/00000000-0000-0000-0000-000000000000",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert "DELETE" in response.headers["access-control-allow-methods"]
+
