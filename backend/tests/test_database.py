@@ -81,3 +81,38 @@ def test_alembic_initial_migration_creates_expected_tables(tmp_path, monkeypatch
         revision = connection.execute("SELECT version_num FROM alembic_version").fetchone()[0]
     assert {"estimated_cost_difference_lkr", "estimated_co2_difference_kg"}.issubset(columns)
     assert revision == "0003_journey_differences"
+
+
+def test_remote_postgres_urls_require_tls_by_default(monkeypatch):
+    from database import _database_url
+
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql://greenroute:secret@db.example.test:5432/greenroute",
+    )
+    url = _database_url()
+    assert url.drivername == "postgresql+psycopg"
+    assert url.query["sslmode"] == "require"
+
+
+def test_remote_postgres_urls_cannot_downgrade_tls(monkeypatch):
+    from database import _database_url
+
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql://greenroute:secret@db.example.test:5432/greenroute?sslmode=disable",
+    )
+    url = _database_url()
+    assert url.query["sslmode"] == "require"
+
+
+def test_local_postgres_urls_remain_usable_without_tls(monkeypatch):
+    from database import _database_url
+
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql://greenroute:secret@localhost:5432/greenroute",
+    )
+    url = _database_url()
+    assert url.drivername == "postgresql+psycopg"
+    assert "sslmode" not in url.query
