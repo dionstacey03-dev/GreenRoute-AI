@@ -26,9 +26,16 @@ def _database_url() -> str | URL:
     parsed = make_url(raw)
     if parsed.drivername in {"postgres", "postgresql"}:
         parsed = parsed.set(drivername="postgresql+psycopg")
-    elif parsed.drivername.startswith("postgresql+") and parsed.drivername != "postgresql+psycopg":
-        # Keep explicitly selected PostgreSQL drivers intact.
-        return parsed
+
+    if parsed.drivername.startswith("postgresql+"):
+        # Local development/test databases may run without TLS. Remote
+        # PostgreSQL connections must never silently fall back to plaintext.
+        host = (parsed.host or "").lower().strip("[]")
+        is_local = host in {"localhost", "127.0.0.1", "::1"}
+        sslmode = parsed.query.get("sslmode")
+        if not is_local and sslmode not in {"require", "verify-ca", "verify-full"}:
+            parsed = parsed.update_query_dict({"sslmode": "require"})
+
     return parsed
 
 
